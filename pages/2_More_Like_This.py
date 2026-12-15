@@ -1,14 +1,9 @@
 """More Like This: pick a book you loved, get the 10 most similar books."""
 
-import html
-
 import streamlit as st
 
 from src.recommender import load_books, recommend_by_book, shared_tags
-from src.ui import (
-    book_card_html, chips_html, cover_html, go_to_book, meta_html, split_title,
-)
-
+from src.ui import book_card_html, chips_html, featured_html, go_to_book
 
 st.markdown('<h1 class="page-title">More like this</h1>', unsafe_allow_html=True)
 st.markdown(
@@ -35,19 +30,7 @@ book_id = st.selectbox(
 )
 
 book = books[books["id"] == book_id].iloc[0]
-title, series = split_title(book["title"])
-series_html = f'<div class="card-series">{html.escape(series)}</div>' if series else ""
-st.markdown(
-    '<div class="featured">'
-    f'<div class="cover-wrap">{cover_html(book)}</div>'
-    "<div>"
-    f"<h2>{html.escape(title)}</h2>{series_html}"
-    f'<div class="card-author">by {html.escape(book["authors"])}</div>'
-    f"{meta_html(book)}"
-    f'{chips_html(book["tag_list"])}'
-    "</div></div>",
-    unsafe_allow_html=True,
-)
+st.markdown(featured_html(book), unsafe_allow_html=True)
 
 st.markdown("### The 10 most similar books")
 results = recommend_by_book(book_id, k=10)

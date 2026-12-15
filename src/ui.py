@@ -110,6 +110,23 @@ def book_card_html(book, score=None) -> str:
     )
 
 
+def featured_html(book, label: str = "") -> str:
+    """A large card for one book: cover on the left, details on the right."""
+    title, series = split_title(book["title"])
+    series_html = f'<div class="card-series">{html.escape(series)}</div>' if series else ""
+    label_html = f'<div class="featured-label">{html.escape(label)}</div>' if label else ""
+    return (
+        '<div class="featured">'
+        f'<div class="cover-wrap">{cover_html(book)}</div>'
+        "<div>"
+        f"{label_html}<h2>{html.escape(title)}</h2>{series_html}"
+        f'<div class="card-author">by {html.escape(book["authors"])}</div>'
+        f"{meta_html(book)}"
+        f'{chips_html(book["tag_list"])}'
+        "</div></div>"
+    )
+
+
 def book_grid(books, columns: int = 4, show_score: bool = True, extra=None) -> None:
     """
     Draw books as a grid of cards, `columns` per row.

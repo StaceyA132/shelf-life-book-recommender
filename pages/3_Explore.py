@@ -3,8 +3,8 @@
 import plotly.graph_objects as go
 import streamlit as st
 
-from src.recommender import BROAD_GENRES, embeddings_2d, load_books
-from src.ui import book_grid, more_like_this_button
+from src.recommender import BROAD_GENRES, embeddings_2d, load_books, recommend_by_book
+from src.ui import book_grid, featured_html, go_to_book, more_like_this_button
 
 
 st.markdown('<h1 class="page-title">Explore the library</h1>', unsafe_allow_html=True)
@@ -74,22 +74,25 @@ m3.metric("Average rating", f"{visible['rating'].mean():.2f}" if len(visible) el
 HOVER = "<b>%{customdata[0]}</b><br>%{customdata[1]}<br>%{customdata[2]} · ★ %{customdata[3]:.2f}<extra></extra>"
 
 fig = go.Figure()
+DATA_COLUMNS = ["title", "authors", "main_genre", "rating", "id"]
+trace_books = []  # trace_books[n] holds the books drawn by trace number n
+
 context = visible[~visible["main_genre"].isin(picked)]
 fig.add_trace(go.Scatter(
     x=context["x"], y=context["y"], mode="markers", name="Other genres",
     marker=dict(size=5, color="rgba(148,163,184,0.18)"),
-    customdata=context[["title", "authors", "main_genre", "rating"]],
-    hovertemplate=HOVER,
+    customdata=context[DATA_COLUMNS], hovertemplate=HOVER,
 ))
+trace_books.append(context)
 for genre in picked:
     group = visible[visible["main_genre"] == genre]
     fig.add_trace(go.Scatter(
         x=group["x"], y=group["y"], mode="markers", name=genre,
         marker=dict(size=8, color=color_of[genre], opacity=0.85,
                     line=dict(width=1, color="#1E293B")),  # thin ring separates overlapping dots
-        customdata=group[["title", "authors", "main_genre", "rating"]],
-        hovertemplate=HOVER,
+        customdata=group[DATA_COLUMNS], hovertemplate=HOVER,
     ))
+    trace_books.append(group)
     if len(group):
         # Name each cluster right on the map, at its center, so color is never the only clue.
         fig.add_annotation(
@@ -97,6 +100,28 @@ for genre in picked:
             showarrow=False, font=dict(color="#F8FAFC", size=13),
             bgcolor="rgba(15,23,42,0.75)", borderpad=4,
         )
+
+# The book you clicked (if any) gets an amber ring, and its 5 nearest
+# neighbours get small amber dots, so you can see "similar" on the map.
+clicked_id = st.session_state.get("map_book")
+if clicked_id is not None:
+    clicked = books[books["id"] == clicked_id]
+    neighbours = books[books["id"].isin(recommend_by_book(clicked_id, k=5)["id"])]
+    fig.add_trace(go.Scatter(
+        x=neighbours["x"], y=neighbours["y"], mode="markers", name="Most similar",
+        marker=dict(size=10, color="rgba(0,0,0,0)", line=dict(width=2, color="#F59E0B")),
+        customdata=neighbours[DATA_COLUMNS], hovertemplate=HOVER,
+    ))
+    trace_books.append(neighbours)
+    fig.add_trace(go.Scatter(
+        x=clicked["x"], y=clicked["y"], mode="markers", name="Selected book",
+        marker=dict(size=18, color="#F59E0B", symbol="star", line=dict(width=2, color="#0F172A")),
+        customdata=clicked[DATA_COLUMNS], hovertemplate=HOVER,
+    ))
+    trace_books.append(clicked)
+
+# Clicking keeps every dot fully visible (Plotly would otherwise fade the rest).
+fig.update_traces(unselected=dict(marker=dict(opacity=0.85)))
 
 axis = dict(showgrid=True, gridcolor="rgba(148,163,184,0.08)", zeroline=False,
             showticklabels=False, title=None)
@@ -106,13 +131,43 @@ fig.update_layout(
     font=dict(family="Inter, sans-serif", color="#94A3B8"),
     legend=dict(orientation="h", yanchor="bottom", y=1.01, x=0, font=dict(color="#F8FAFC")),
     hoverlabel=dict(bgcolor="#0F172A", font=dict(color="#F8FAFC", family="Inter")),
-    xaxis=axis, yaxis=axis,
+    xaxis=axis, yaxis=axis, clickmode="event+select", dragmode="pan",
 )
-st.plotly_chart(fig, width="stretch", config={"displaylogo": False})
+
+# on_select="rerun" makes the chart interactive: clicking a dot reruns the
+# page and tells us which point was clicked.
+event = st.plotly_chart(
+    fig, key="book_map", on_select="rerun", selection_mode="points",
+    config={"displaylogo": False, "scrollZoom": True},
+)
+points = event.selection.points if event and event.selection else []
+if points:
+    point = points[0]
+    book_id = int(trace_books[point["curve_number"]].iloc[point["point_index"]]["id"])
+    # Only react to a *new* click (the old selection is reported again on every rerun).
+    if st.session_state.get("map_last_click") != (point["curve_number"], point["point_index"], book_id):
+        st.session_state["map_last_click"] = (point["curve_number"], point["point_index"], book_id)
+        st.session_state["map_book"] = book_id
+        st.rerun()  # redraw the map with the new book highlighted
+
 st.caption(
+    "👆 Click any dot to open that book. Scroll to zoom, drag to pan, double-click to reset. "
     "The axes have no units: PCA squashes each 384-number embedding down to the 2 directions "
-    "where books differ most. Hover a dot to see the book."
+    "where books differ most."
 )
+
+# ---------- The clicked book ----------
+if clicked_id is not None:
+    clicked_book = books[books["id"] == clicked_id].iloc[0]
+    st.markdown(featured_html(clicked_book, label="📍 You clicked"), unsafe_allow_html=True)
+    st.markdown("#### Its closest neighbours (amber rings on the map)")
+    book_grid(recommend_by_book(clicked_id, k=4), extra=more_like_this_button)
+    b1, b2, _ = st.columns([1, 1, 2])
+    if b1.button("See all 10 similar books →", width="stretch"):
+        go_to_book(clicked_id)
+    if b2.button("✕ Clear selection", width="stretch"):
+        st.session_state.pop("map_book", None)
+        st.rerun()
 
 # ---------- Top books in the current selection ----------
 st.markdown("### Top-rated books in your selection")
