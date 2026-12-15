@@ -140,6 +140,26 @@ a { color: var(--violet) !important; }
 .featured .card-author { font-size: 1rem; white-space: normal; }
 .featured .card-meta { font-size: 0.95rem; }
 
+/* ---------- Blend Books ---------- */
+.blend-pick {
+  display: flex; gap: 0.9rem; align-items: center;
+  background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 0.75rem;
+}
+.blend-pick .cover-wrap { width: 72px; flex-shrink: 0; border-radius: 8px; overflow: hidden; }
+.blend-pick .cover-placeholder { font-size: 0.6rem; padding: 0.3rem; }
+.blend-pick .cover-placeholder .glyph { font-size: 1.2rem; margin: 0; }
+.blend-a { border-left: 4px solid var(--amber); }
+.blend-b { border-left: 4px solid var(--violet); }
+.blend-side { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
+.blend-a .blend-side { color: var(--amber); }
+.blend-b .blend-side { color: var(--violet); }
+.blend-pick .card-author { white-space: normal; }
+.mix-labels { display: flex; justify-content: space-between; color: var(--muted); font-size: 0.8rem; margin: -0.6rem 0 0.6rem; }
+.lean { margin: 0.1rem 0 0.6rem; }
+.lean-bar { height: 8px; border-radius: 999px; background: var(--violet); overflow: hidden; }
+.lean-a { height: 100%; background: var(--amber); border-right: 2px solid var(--bg); }
+.lean-text { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--muted); margin-top: 0.25rem; }
+
 /* ---------- How it works ---------- */
 .step {
   background: var(--card); border: 1px solid var(--border); border-radius: 16px;

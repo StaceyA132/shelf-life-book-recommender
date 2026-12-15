@@ -18,6 +18,7 @@ The big idea in three steps:
 That's the same "similarity search" behind semantic search and RAG systems.
 """
 
+import re
 from pathlib import Path
 
 import numpy as np
@@ -170,34 +171,50 @@ def recommend_by_book(book_id: int, k: int = 10) -> pd.DataFrame:
 
 
 def recommend_by_blend(book_a: int, book_b: int, mix: float = 0.5, k: int = 12,
-                       skip_same_authors: bool = True) -> pd.DataFrame:
+                       skip_same_series: bool = True) -> pd.DataFrame:
     """
     Find books "in between" two books.
 
-    Embeddings are just vectors, so we can do math with them: mixing 70% of
-    book A's vector with 30% of book B's gives a point in meaning-space that
-    leans toward A but has some B in it. `mix` goes from 0 (all A) to 1 (all B).
-    The result also gets `score_a` and `score_b`: how close each book is to A and B.
+    For every book we already know how similar it is to A and to B (cosine
+    similarity). We combine the two with a *weighted harmonic mean*:
+
+        score = 1 / ((1 - mix) / sim_a + mix / sim_b)
+
+    `mix` goes from 0 (all A) to 1 (all B). Unlike a plain average, the
+    harmonic mean stays low unless a book is reasonably close to BOTH books,
+    so you get real blends instead of A's sequels plus B's sequels.
+    The result also has `score_a` and `score_b` columns.
     """
     books = load_books()
     embeddings = load_embeddings()
     a, b = _index_of(book_a), _index_of(book_b)
-    blend = _unit((1 - mix) * embeddings[a] + mix * embeddings[b])
-    scores = embeddings @ blend
+    sim_a = embeddings @ embeddings[a]
+    sim_b = embeddings @ embeddings[b]
+    # Clip at a small positive number: the harmonic mean needs positive values.
+    safe_a, safe_b = np.clip(sim_a, 1e-3, None), np.clip(sim_b, 1e-3, None)
+    scores = 1.0 / ((1 - mix) / safe_a + mix / safe_b)
 
     exclude = np.zeros(len(books), dtype=bool)
     exclude[[a, b]] = True
-    if skip_same_authors:
+    if skip_same_series:
         # Otherwise the rest of each series tends to fill the whole list.
-        # Compare each book's main (first-listed) author with A's and B's.
+        # We compare each book's main (first-listed) author with A's and B's.
         main_authors = {books.iloc[a]["authors"].split(", ")[0],
                         books.iloc[b]["authors"].split(", ")[0]}
         exclude |= books["authors"].str.split(", ").str[0].isin(main_authors).to_numpy()
+        # Also skip spin-offs, e.g. "House Atreides (Prelude to Dune #1)" for Dune:
+        # books whose series name (the part in brackets) contains A's or B's title.
+        series = books["title"].str.extract(r"\(([^()]*)\)\s*$")[0].fillna("").str.lower()
+        for row in (a, b):
+            base = re.sub(r"\s*\(.*\)\s*$", "", books.iloc[row]["title"]).lower()
+            base = re.sub(r"^the ", "", base).strip()
+            if len(base) >= 4:  # very short titles would match too much
+                exclude |= series.str.contains(base, regex=False).to_numpy()
 
     results = _top_k(scores, k, exclude=exclude)
     rows = [_index_of(i) for i in results["id"]]
-    results["score_a"] = embeddings[rows] @ embeddings[a]
-    results["score_b"] = embeddings[rows] @ embeddings[b]
+    results["score_a"] = sim_a[rows]
+    results["score_b"] = sim_b[rows]
     return results
 
 

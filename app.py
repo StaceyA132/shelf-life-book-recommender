@@ -16,7 +16,8 @@ pages = [
     st.Page("pages/1_Discover.py", title="Discover", icon="🔍", default=True),
     st.Page("pages/2_More_Like_This.py", title="More Like This", icon="📖"),
     st.Page("pages/3_Explore.py", title="Explore", icon="🗺️"),
-    st.Page("pages/4_How_It_Works.py", title="How It Works", icon="🧠"),
+    st.Page("pages/4_Blend_Books.py", title="Blend Books", icon="🧪"),
+    st.Page("pages/5_How_It_Works.py", title="How It Works", icon="🧠"),
 ]
 # We draw the page links ourselves (in render_sidebar) so the logo sits on top.
 current_page = st.navigation(pages, position="hidden")
