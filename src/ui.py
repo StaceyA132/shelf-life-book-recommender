@@ -17,27 +17,28 @@ GITHUB_URL = "https://github.com/StaceyA132/shelf-life-book-recommender"
 MORE_LIKE_THIS_PAGE = "pages/2_More_Like_This.py"
 
 
-def setup_page(title: str) -> None:
-    """Call first on every page: sets the tab title, loads CSS, draws the sidebar."""
-    st.set_page_config(page_title=f"{title} · Shelf Life", page_icon="📚", layout="wide")
+def apply_theme() -> None:
+    """Load the custom CSS from assets/style.css (called once, in app.py)."""
     css = (ROOT / "assets" / "style.css").read_text()
     st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
-    render_sidebar()
 
 
-def render_sidebar() -> None:
+def render_sidebar(pages) -> None:
     with st.sidebar:
         st.markdown(
             '<div class="sidebar-logo">📚 Shelf<span>Life</span></div>'
             '<div class="sidebar-tagline">AI book recommendations</div>',
             unsafe_allow_html=True,
         )
-        if st.button("🎲 Surprise me", use_container_width=True):
+        for page in pages:
+            st.page_link(page)
+        st.divider()
+        if st.button("🎲 Surprise me", width="stretch"):
             books = load_books()
             # Pick from reasonably popular books so the surprise is a good one.
             pool = books[books["ratings_count"] > 20_000]["id"].tolist()
             go_to_book(random.choice(pool))
-        st.link_button("⭐ View on GitHub", GITHUB_URL, use_container_width=True)
+        st.link_button("⭐ View on GitHub", GITHUB_URL, width="stretch")
 
 
 def go_to_book(book_id: int) -> None:
@@ -126,5 +127,5 @@ def book_grid(books, columns: int = 4, show_score: bool = True, extra=None) -> N
 
 
 def more_like_this_button(book, key: str) -> None:
-    if st.button("More like this →", key=f"mlt-{key}", use_container_width=True):
+    if st.button("More like this →", key=f"mlt-{key}", width="stretch"):
         go_to_book(book["id"])
