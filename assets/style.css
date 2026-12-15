@@ -45,6 +45,10 @@ a { color: var(--violet) !important; }
   border-color: var(--amber);
 }
 
+/* "Active" buttons (e.g. a 👍 you've clicked) are filled amber. */
+.stButton > button[kind="primary"] { background: var(--amber); color: var(--bg); }
+.stButton > button[kind="primary"]:hover { filter: brightness(1.1); }
+
 /* ---------- Hero ---------- */
 .hero {
   padding: 2.5rem 2.25rem;
@@ -97,6 +101,13 @@ a { color: var(--violet) !important; }
 .match-badge {
   position: absolute; top: 10px; right: 10px;
   background: var(--amber); color: var(--bg);
+  font-size: 0.75rem; font-weight: 700;
+  padding: 0.25rem 0.6rem; border-radius: 999px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+.new-badge {
+  position: absolute; top: 10px; left: 10px;
+  background: var(--mint); color: var(--bg);
   font-size: 0.75rem; font-weight: 700;
   padding: 0.25rem 0.6rem; border-radius: 999px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);

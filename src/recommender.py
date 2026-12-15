@@ -111,32 +111,94 @@ def load_embeddings() -> np.ndarray:
     return embeddings
 
 
-def _top_k(scores: np.ndarray, k: int, exclude_index=None) -> pd.DataFrame:
-    """Turn an array of similarity scores (one per book) into the k best books."""
-    if exclude_index is not None:
+def _top_k(scores: np.ndarray, k: int, exclude=None) -> pd.DataFrame:
+    """
+    Turn an array of similarity scores (one per book) into the k best books.
+    `exclude` is a list of row positions (or a True/False mask) to leave out.
+    """
+    if exclude is not None:
         scores = scores.copy()
-        scores[exclude_index] = -np.inf  # never recommend the book itself
-    best = np.argsort(-scores)[:k]  # indices of the highest scores, best first
+        scores[exclude] = -np.inf  # these books can never make the list
+    best = np.argsort(-scores)[:k]  # positions of the highest scores, best first
     results = load_books().iloc[best].copy()
     results["score"] = scores[best]
     return results
 
 
-def recommend_by_text(query: str, k: int = 12) -> pd.DataFrame:
-    """Find the k books whose meaning is closest to a free-text description."""
+def _index_of(book_id: int) -> int:
+    """Row position of a book in load_books() (and in the embeddings matrix)."""
+    return int(np.flatnonzero(load_books()["id"].to_numpy() == book_id)[0])
+
+
+def _unit(vector: np.ndarray) -> np.ndarray:
+    """Rescale a vector to length 1, so dot products are cosine similarities again."""
+    return vector / np.linalg.norm(vector)
+
+
+def recommend_by_text(query: str, k: int = 12, liked=(), disliked=()) -> pd.DataFrame:
+    """
+    Find the k books whose meaning is closest to a free-text description.
+
+    `liked` / `disliked` are book ids the user gave a thumbs up / down. We nudge
+    the query vector toward the average liked book and away from the average
+    disliked one (the classic "Rocchio" relevance-feedback trick from search
+    engines), then search again with the nudged vector.
+    """
+    embeddings = load_embeddings()
     query_vector = load_model().encode([query], normalize_embeddings=True)[0]
+
+    if liked:
+        liked_rows = [_index_of(i) for i in liked]
+        query_vector = query_vector + 0.75 * embeddings[liked_rows].mean(axis=0)
+    if disliked:
+        disliked_rows = [_index_of(i) for i in disliked]
+        query_vector = query_vector - 0.5 * embeddings[disliked_rows].mean(axis=0)
+    query_vector = _unit(query_vector)
+
     # One matrix-vector product gives the cosine similarity with every book.
-    scores = load_embeddings() @ query_vector
-    return _top_k(scores, k)
+    scores = embeddings @ query_vector
+    exclude = [_index_of(i) for i in disliked]  # never show a book you rejected
+    return _top_k(scores, k, exclude=exclude or None)
 
 
 def recommend_by_book(book_id: int, k: int = 10) -> pd.DataFrame:
     """Find the k books most similar to the book with this id."""
-    books = load_books()
-    index = int(np.flatnonzero(books["id"].to_numpy() == book_id)[0])
     embeddings = load_embeddings()
+    index = _index_of(book_id)
     scores = embeddings @ embeddings[index]
-    return _top_k(scores, k, exclude_index=index)
+    return _top_k(scores, k, exclude=[index])
+
+
+def recommend_by_blend(book_a: int, book_b: int, mix: float = 0.5, k: int = 12,
+                       skip_same_authors: bool = True) -> pd.DataFrame:
+    """
+    Find books "in between" two books.
+
+    Embeddings are just vectors, so we can do math with them: mixing 70% of
+    book A's vector with 30% of book B's gives a point in meaning-space that
+    leans toward A but has some B in it. `mix` goes from 0 (all A) to 1 (all B).
+    The result also gets `score_a` and `score_b`: how close each book is to A and B.
+    """
+    books = load_books()
+    embeddings = load_embeddings()
+    a, b = _index_of(book_a), _index_of(book_b)
+    blend = _unit((1 - mix) * embeddings[a] + mix * embeddings[b])
+    scores = embeddings @ blend
+
+    exclude = np.zeros(len(books), dtype=bool)
+    exclude[[a, b]] = True
+    if skip_same_authors:
+        # Otherwise the rest of each series tends to fill the whole list.
+        # Compare each book's main (first-listed) author with A's and B's.
+        main_authors = {books.iloc[a]["authors"].split(", ")[0],
+                        books.iloc[b]["authors"].split(", ")[0]}
+        exclude |= books["authors"].str.split(", ").str[0].isin(main_authors).to_numpy()
+
+    results = _top_k(scores, k, exclude=exclude)
+    rows = [_index_of(i) for i in results["id"]]
+    results["score_a"] = embeddings[rows] @ embeddings[a]
+    results["score_b"] = embeddings[rows] @ embeddings[b]
+    return results
 
 
 @st.cache_data(show_spinner=False)

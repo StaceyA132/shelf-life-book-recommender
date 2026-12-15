@@ -91,10 +91,12 @@ def meta_html(book) -> str:
     )
 
 
-def book_card_html(book, score=None) -> str:
+def book_card_html(book, score=None, is_new: bool = False) -> str:
     """One book card. `score` is the cosine similarity (0 to 1) when we have one."""
     title, series = split_title(book["title"])
     badge = f'<span class="match-badge">{max(score, 0):.0%} match</span>' if score is not None else ""
+    if is_new:
+        badge += '<span class="new-badge">✨ New</span>'
     series_html = f'<div class="card-series">{html.escape(series)}</div>' if series else ""
     # Note: no indentation or blank lines here, or Markdown would show it as code.
     return (
@@ -127,10 +129,11 @@ def featured_html(book, label: str = "") -> str:
     )
 
 
-def book_grid(books, columns: int = 4, show_score: bool = True, extra=None) -> None:
+def book_grid(books, columns: int = 4, show_score: bool = True, extra=None, new_ids=()) -> None:
     """
     Draw books as a grid of cards, `columns` per row.
     `extra(book, key)` is an optional function that adds widgets under each card.
+    Books whose id is in `new_ids` get a "✨ New" badge.
     """
     rows = [books.iloc[i:i + columns] for i in range(0, len(books), columns)]
     for row_number, row in enumerate(rows):
@@ -138,7 +141,8 @@ def book_grid(books, columns: int = 4, show_score: bool = True, extra=None) -> N
         for col, (_, book) in zip(cols, row.iterrows()):
             with col:
                 score = book["score"] if show_score and "score" in book else None
-                st.markdown(book_card_html(book, score), unsafe_allow_html=True)
+                card = book_card_html(book, score, is_new=book["id"] in new_ids)
+                st.markdown(card, unsafe_allow_html=True)
                 if extra:
                     extra(book, f"{row_number}-{book['id']}")
 
