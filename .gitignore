@@ -1,0 +1,12 @@
+# Virtual environment
+venv/
+.venv/
+
+# Cached AI embeddings (rebuilt automatically on first run)
+data/embeddings.npy
+
+# Python / OS clutter
+__pycache__/
+*.pyc
+.DS_Store
+.streamlit/secrets.toml
