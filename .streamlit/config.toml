@@ -1,0 +1,14 @@
+# "Midnight Library" theme: a dark, cozy, library-at-night look.
+[theme]
+base = "dark"
+backgroundColor = "#0F172A"          # deep navy
+secondaryBackgroundColor = "#1E293B" # slate ink (sidebar, inputs)
+primaryColor = "#F59E0B"             # warm amber (buttons, sliders)
+textColor = "#F8FAFC"                # parchment
+font = "sans serif"                  # Inter + Playfair Display come from assets/style.css
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false
